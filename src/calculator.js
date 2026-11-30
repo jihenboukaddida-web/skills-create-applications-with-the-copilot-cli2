@@ -32,6 +32,49 @@ function divide(left, right) {
   return left / right;
 }
 
+/**
+ * Return the remainder after dividing the left number by the right number.
+ */
+function modulo(left, right) {
+  if (!Number.isFinite(left) || !Number.isFinite(right)) {
+    throw new TypeError('Both operands must be finite numbers.');
+  }
+  if (right === 0) {
+    throw new RangeError('Cannot calculate modulo by zero.');
+  }
+
+  return left % right;
+}
+
+/**
+ * Raise the left number to the power of the right number.
+ */
+function exponentiate(left, right) {
+  if (!Number.isFinite(left) || !Number.isFinite(right)) {
+    throw new TypeError('Both operands must be finite numbers.');
+  }
+  const result = left ** right;
+  if (!Number.isFinite(result)) {
+    throw new RangeError('Exponentiation must produce a finite real number.');
+  }
+
+  return result;
+}
+
+/**
+ * Return the square root of a number.
+ */
+function squareRoot(value) {
+  if (!Number.isFinite(value)) {
+    throw new TypeError('Operand must be a finite number.');
+  }
+  if (value < 0) {
+    throw new RangeError('Cannot calculate the square root of a negative number.');
+  }
+
+  return Math.sqrt(value);
+}
+
 function calculate(operation, left, right) {
   switch (operation) {
     case '+':
@@ -50,29 +93,42 @@ function calculate(operation, left, right) {
     case 'divide':
     case 'division':
       return divide(left, right);
+    case '%':
+    case 'modulo':
+      return modulo(left, right);
+    case '**':
+    case 'exponentiate':
+    case 'exponentiation':
+    case 'power':
+      return exponentiate(left, right);
+    case 'sqrt':
+    case 'squareroot':
+      return squareRoot(left);
     default:
       throw new Error(
-        'Unsupported operation. Use add, subtract, multiply, or divide.',
+        'Unsupported operation. Use add, subtract, multiply, divide, modulo, power, or sqrt.',
       );
   }
 }
 
 function runCli(argumentsList) {
-  if (argumentsList.length !== 3) {
+  const operation = (argumentsList[0] || '').toLowerCase();
+  const unary = operation === 'sqrt' || operation === 'squareroot';
+  if (argumentsList.length !== (unary ? 2 : 3)) {
     throw new Error(
-      'Usage: node src/calculator.js <add|subtract|multiply|divide> <left> <right>',
+      'Usage: node src/calculator.js <add|subtract|multiply|divide|modulo|power> <left> <right> or node src/calculator.js sqrt <value>',
     );
   }
 
-  const [operation, leftInput, rightInput] = argumentsList;
+  const [, leftInput, rightInput] = argumentsList;
   const left = Number(leftInput);
-  const right = Number(rightInput);
+  const right = unary ? undefined : Number(rightInput);
 
-  if (!Number.isFinite(left) || !Number.isFinite(right)) {
-    throw new TypeError('Both operands must be finite numbers.');
+  if (!Number.isFinite(left) || (!unary && !Number.isFinite(right))) {
+    throw new TypeError(unary ? 'Operand must be a finite number.' : 'Both operands must be finite numbers.');
   }
 
-  console.log(calculate(operation.toLowerCase(), left, right));
+  console.log(calculate(operation, left, right));
 }
 
 if (require.main === module) {
@@ -89,5 +145,8 @@ module.exports = {
   subtract,
   multiply,
   divide,
+  modulo,
+  exponentiate,
+  squareRoot,
   calculate,
 };
