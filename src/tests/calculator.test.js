@@ -3,8 +3,13 @@ const {
   subtract,
   multiply,
   divide,
+  modulo,
+  power,
+  squareRoot,
   calculate,
 } = require('../calculator');
+const { spawnSync } = require('child_process');
+const path = require('path');
 
 describe('basic arithmetic operations', () => {
   test.each([
@@ -50,6 +55,50 @@ describe('basic arithmetic operations', () => {
   });
 });
 
+describe('additional arithmetic operations', () => {
+  test.each([[10, 3, 1], [-10, 3, -1], [7.5, 2, 1.5]])(
+    'calculates %p modulo %p',
+    (left, right, expected) => {
+      expect(modulo(left, right)).toBe(expected);
+    },
+  );
+
+  test('rejects modulo by zero', () => {
+    expect(() => modulo(10, -0)).toThrow(
+      new RangeError('Cannot calculate modulo by zero.'),
+    );
+  });
+
+  test.each([[2, 3, 8], [5, 0, 1], [4, -1, 0.25], [9, 0.5, 3]])(
+    'raises %p to the power %p',
+    (left, right, expected) => {
+      expect(power(left, right)).toBe(expected);
+    },
+  );
+
+  test.each([[-1, 0.5], [0, -1], [10, 1000]])(
+    'rejects non-finite or non-real powers of %p and %p',
+    (left, right) => {
+      expect(() => power(left, right)).toThrow(
+        new RangeError('Exponentiation must produce a finite real number.'),
+      );
+    },
+  );
+
+  test.each([[9, 3], [0, 0], [0.25, 0.5]])(
+    'calculates the square root of %p',
+    (value, expected) => {
+      expect(squareRoot(value)).toBe(expected);
+    },
+  );
+
+  test('rejects square roots of negative numbers', () => {
+    expect(() => squareRoot(-1)).toThrow(
+      new RangeError('Cannot calculate the square root of a negative number.'),
+    );
+  });
+});
+
 describe('calculate operation dispatcher', () => {
   test.each([
     ['+', 2, 3, 5],
@@ -64,6 +113,15 @@ describe('calculate operation dispatcher', () => {
     ['/', 20, 5, 4],
     ['divide', 20, 5, 4],
     ['division', 20, 5, 4],
+    ['%', 10, 3, 1],
+    ['modulo', 10, 3, 1],
+    ['^', 2, 3, 8],
+    ['**', 2, 3, 8],
+    ['power', 2, 3, 8],
+    ['exponentiation', 2, 3, 8],
+    ['sqrt', 9, undefined, 3],
+    ['squareRoot', 9, undefined, 3],
+    ['squareroot', 9, undefined, 3],
   ])(
     'calculates %p with operands %p and %p',
     (operation, left, right, expected) => {
@@ -72,8 +130,8 @@ describe('calculate operation dispatcher', () => {
   );
 
   test('rejects unsupported operations', () => {
-    expect(() => calculate('modulo', 10, 3)).toThrow(
-      'Unsupported operation. Use add, subtract, multiply, or divide.',
+    expect(() => calculate('unknown', 10, 3)).toThrow(
+      'Unsupported operation. Use add, subtract, multiply, divide, modulo, power, or sqrt.',
     );
   });
 
@@ -81,5 +139,43 @@ describe('calculate operation dispatcher', () => {
     expect(() => calculate('/', 20, 0)).toThrow(
       new RangeError('Cannot divide by zero.'),
     );
+  });
+
+  test.each([
+    ['modulo', 10, 0, 'Cannot calculate modulo by zero.'],
+    ['power', -1, 0.5, 'Exponentiation must produce a finite real number.'],
+    ['sqrt', -1, undefined, 'Cannot calculate the square root of a negative number.'],
+  ])('preserves %p domain errors', (operation, left, right, message) => {
+    expect(() => calculate(operation, left, right)).toThrow(new RangeError(message));
+  });
+});
+
+describe('calculator CLI', () => {
+  const calculatorPath = path.join(__dirname, '..', 'calculator.js');
+
+  test.each([
+    [['modulo', '10', '3'], '1'],
+    [['power', '2', '3'], '8'],
+    [['SQRT', '9'], '3'],
+    [['add', '2', '3'], '5'],
+  ])('prints the result for %p', (args, expected) => {
+    const result = spawnSync(process.execPath, [calculatorPath, ...args], { encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe(expected);
+  });
+
+  test.each([
+    [['modulo', '10', '0'], 'Cannot calculate modulo by zero.'],
+    [['power', '-1', '0.5'], 'Exponentiation must produce a finite real number.'],
+    [['sqrt', '-1'], 'Cannot calculate the square root of a negative number.'],
+    [['sqrt', 'abc'], 'Operand must be a finite number.'],
+    [['power', '2', 'Infinity'], 'Both operands must be finite numbers.'],
+    [['sqrt'], 'Usage:'],
+    [['sqrt', '9', '2'], 'Usage:'],
+    [['add', '2'], 'Usage:'],
+  ])('reports an error for %p', (args, message) => {
+    const result = spawnSync(process.execPath, [calculatorPath, ...args], { encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
   });
 });
